@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Игра с квадратами</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+        }
+
+        .info-panel {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 30px;
+            gap: 40px;
+        }
+
+        .info-item {
+            text-align: center;
+        }
+
+        .info-label {
+            font-size: 14px;
+            color: #666;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .info-value {
+            font-size: 36px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        #timer {
+            color: #e74c3c;
+        }
+
+        #game-field {
+            width: 500px;
+            height: 500px;
+            background: #f8f9fa;
+            border: 3px solid #667eea;
+            border-radius: 10px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .square {
+            position: absolute;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+            animation: appear 0.3s ease;
+        }
+
+        @keyframes appear {
+            from {
+                transform: scale(0);
+                opacity: 0;
+            }
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        .square:hover {
+            transform: scale(1.1);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .square:active {
+            transform: scale(0.95);
+        }
+
+        .game-over {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+        }
+
+        .game-over h2 {
+            color: #667eea;
+            margin-bottom: 10px;
+            font-size: 32px;
+        }
+
+        .game-over p {
+            color: #666;
+            font-size: 20px;
+            margin-bottom: 20px;
+        }
+
+        .game-over button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 25px;
+            font-size: 18px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .game-over button:hover {
+            transform: scale(1.05);
+        }
+
+        .game-over button:active {
+            transform: scale(0.95);
+        }
+
+        .click-effect {
+            position: absolute;
+            color: #667eea;
+            font-weight: bold;
+            font-size: 24px;
+            pointer-events: none;
+            animation: floatUp 1s ease forwards;
+        }
+
+        @keyframes floatUp {
+            to {
+                transform: translateY(-50px);
+                opacity: 0;
+            }
+        }
+
+        h1 {
+            text-align: center;
+            color: #667eea;
+            margin-bottom: 20px;
+            font-size: 28px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 Поймай квадрат!</h1>
+        <div class="info-panel">
+            <div class="info-item">
+                <div class="info-label">Очки</div>
+                <div class="info-value" id="score">0</div>
+            </div>
+            <div class="info-item">
+                <div class="info-label">Время</div>
+                <div class="info-value" id="timer">60</div>
+            </div>
+        </div>
+        <div id="game-field"></div>
+    </div>
+
+    <script>
+        const gameField = document.getElementById('game-field');
+        const scoreElement = document.getElementById('score');
+        const timerElement = document.getElementById('timer');
+
+        let score = 0;
+        let timeLeft = 60;
+        let gameActive = true;
+        let currentSquare = null;
+
+        // Размеры квадратов (в процентах от поля)
+        const squareSizes = [
+            { size: 15, grid: '3x3' },
+            { size: 20, grid: '4x4' },
+            { size: 25, grid: '5x5' },
+            { size: 30, grid: '6x6' },
+            { size: 12, grid: '2x2' }
+        ];
+
+        // Таймер игры
+        const gameTimer = setInterval(() => {
+            if (!gameActive) return;
+            
+            timeLeft--;
+            timerElement.textContent = timeLeft;
+
+            if (timeLeft <= 0) {
+                endGame();
+            }
+        }, 1000);
+
+        // Создание нового квадрата
+        function createSquare() {
+            if (!gameActive) return;
+
+            // Удаляем предыдущий квадрат
+            if (currentSquare) {
+                currentSquare.remove();
+            }
+
+            const square = document.createElement('div');
+            square.className = 'square';
+
+            // Случайный размер
+            const sizeData = squareSizes[Math.floor(Math.random() * squareSizes.length)];
+            const squareSize = (500 * sizeData.size) / 100; // размер в пикселях
+
+            // Случайная позиция (учитываем размер квадрата)
+            const maxX = 500 - squareSize;
+            const maxY = 500 - squareSize;
+            const x = Math.random() * maxX;
+            const y = Math.random() * maxY;
+
+            square.style.width = squareSize + 'px';
+            square.style.height = squareSize + 'px';
+            square.style.left = x + 'px';
+            square.style.top = y + 'px';
+
+            square.addEventListener('click', (e) => {
+                if (!gameActive) return;
+
+                score++;
+                scoreElement.textContent = score;
+
+                // Эффект +1
+                showClickEffect(e.clientX, e.clientY);
+
+                // Удаляем квадрат
+                square.remove();
+                currentSquare = null;
+
+                // Сразу создаем новый
+                createSquare();
+            });
+
+            gameField.appendChild(square);
+            currentSquare = square;
+        }
+
+        // Эффект при клике
+        function showClickEffect(x, y) {
+            const effect = document.createElement('div');
+            effect.className = 'click-effect';
+            effect.textContent = '+1';
+            effect.style.left = x + 'px';
+            effect.style.top = y + 'px';
+            document.body.appendChild(effect);
+
+            setTimeout(() => effect.remove(), 1000);
+        }
+
+        // Интервал создания квадратов
+        const squareInterval = setInterval(() => {
+            if (!gameActive) return;
+            createSquare();
+        }, 2000);
+
+        // Завершение игры
+        function endGame() {
+            gameActive = false;
+            clearInterval(gameTimer);
+            clearInterval(squareInterval);
+
+            if (currentSquare) {
+                currentSquare.remove();
+            }
+
+            const gameOver = document.createElement('div');
+            gameOver.className = 'game-over';
+            gameOver.innerHTML = `
+                <h2>🎮 Игра окончена!</h2>
+                <p>Ваш результат: <strong>${score}</strong> ${getScoreWord(score)}</p>
+                <button onclick="location.reload()">Играть снова</button>
+            `;
+            gameField.appendChild(gameOver);
+        }
+
+        // Склонение слова "очко"
+        function getScoreWord(num) {
+            const cases = [2, 0, 1, 1, 1, 2];
+            const words = ['очко', 'очка', 'очков'];
+            return words[(num % 100 > 4 && num % 100 < 20) ? 2 : cases[Math.min(num % 10, 5)]];
+        }
+
+        // Запуск игры
+        createSquare();
+    </script>
+</body>
+</html>
